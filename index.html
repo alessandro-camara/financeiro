@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Novo Lançamento</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --azul:      #1D3562;
+    --azul-med:  #2B5692;
+    --azul-claro:#E8EEF7;
+    --verde:     #2E7D32;
+    --vermelho:  #C62828;
+    --amarelo:   #F57F17;
+    --cinza:     #F5F6F8;
+    --borda:     #DDE2EC;
+    --texto:     #1A1A2E;
+    --subtexto:  #5A6380;
+    --branco:    #FFFFFF;
+    --sombra:    0 2px 16px rgba(29,53,98,0.10);
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--cinza);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 16px;
+  }
+  .card {
+    background: var(--branco);
+    border-radius: 20px;
+    box-shadow: var(--sombra);
+    width: 100%;
+    max-width: 420px;
+    overflow: hidden;
+  }
+
+  /* LOGIN */
+  .login-screen {
+    padding: 40px 24px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+  .login-screen .icon { font-size: 48px; }
+  .login-screen h2 { color: var(--azul); font-size: 20px; }
+  .login-screen p { color: var(--subtexto); font-size: 14px; line-height: 1.5; }
+
+  /* HEADER */
+  .header {
+    background: var(--azul);
+    padding: 20px 24px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .header-icon {
+    width: 36px; height: 36px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .header-info { flex: 1; }
+  .header h1 { color: var(--branco); font-size: 17px; font-weight: 600; }
+  .header p  { color: rgba(255,255,255,0.65); font-size: 12px; margin-top: 1px; }
+  .btn-logout {
+    background: rgba(255,255,255,0.15);
+    border: none;
+    color: rgba(255,255,255,0.8);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  /* TIPO TABS */
+  .tipo-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    border-bottom: 1px solid var(--borda);
+  }
+  .tipo-tab {
+    padding: 12px 4px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--subtexto);
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .tipo-tab.active-despesa      { color: var(--vermelho); border-bottom-color: var(--vermelho); background: #FFF5F5; }
+  .tipo-tab.active-receita      { color: var(--verde);    border-bottom-color: var(--verde);    background: #F0FFF4; }
+  .tipo-tab.active-transferencia{ color: var(--amarelo);  border-bottom-color: var(--amarelo);  background: #FFFDE7; }
+
+  /* FORM */
+  .form-body { padding: 20px 20px 8px; }
+  .valor-wrap {
+    background: var(--azul-claro);
+    border-radius: 14px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .valor-prefix { font-size: 22px; font-weight: 700; color: var(--azul-med); flex-shrink: 0; }
+  .valor-input {
+    flex: 1; border: none; background: transparent;
+    font-size: 28px; font-weight: 700; color: var(--azul);
+    outline: none; width: 100%; min-width: 0;
+  }
+  .valor-input::placeholder { color: #B0BCE0; }
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: block; font-size: 11px; font-weight: 600;
+    color: var(--subtexto); text-transform: uppercase;
+    letter-spacing: 0.6px; margin-bottom: 6px;
+  }
+  .field input, .field select {
+    width: 100%; padding: 11px 14px;
+    border: 1.5px solid var(--borda); border-radius: 10px;
+    font-size: 15px; color: var(--texto); background: var(--branco);
+    outline: none; transition: border-color 0.15s;
+    appearance: none; -webkit-appearance: none;
+  }
+  .field input:focus, .field select:focus {
+    border-color: var(--azul-med);
+    box-shadow: 0 0 0 3px rgba(43,86,146,0.10);
+  }
+  .field select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235A6380' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 36px;
+  }
+  .field select:disabled { background-color: var(--cinza); color: #AAB0C0; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .btn-wrap { padding: 8px 20px 20px; }
+  .btn-salvar {
+    width: 100%; padding: 15px; border: none; border-radius: 12px;
+    font-size: 16px; font-weight: 600; color: var(--branco);
+    background: var(--azul); cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-salvar:hover  { background: var(--azul-med); }
+  .btn-salvar:active { transform: scale(0.98); }
+  .btn-salvar.loading { opacity: 0.7; pointer-events: none; }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--texto); color: var(--branco);
+    padding: 12px 20px; border-radius: 12px;
+    font-size: 14px; font-weight: 500;
+    box-shadow: var(--sombra); transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    white-space: nowrap; z-index: 999;
+  }
+  .toast.show    { transform: translateX(-50%) translateY(0); }
+  .toast.sucesso { background: var(--verde); }
+  .toast.erro    { background: var(--vermelho); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- ── TELA DE LOGIN ─────────────────────── -->
+<div class="card" id="tela-login">
+  <div class="login-screen">
+    <div class="icon">💸</div>
+    <h2>Controle Financeiro</h2>
+    <p>Entre com sua conta Google para registrar lançamentos na planilha.</p>
+    <div id="g_id_onload"
+         data-client_id="731723206668-a706ed6o0qeem8sji6ksee59rlhejahi.apps.googleusercontent.com"
+         data-callback="onLogin"
+         data-auto_select="true">
+    </div>
+    <div class="g_id_signin"
+         data-type="standard"
+         data-size="large"
+         data-theme="outline"
+         data-text="signin_with"
+         data-shape="rectangular"
+         data-logo_alignment="left">
+    </div>
+  </div>
+</div>
+
+<!-- ── FORMULÁRIO ───────────────────────── -->
+<div class="card hidden" id="tela-form">
+  <div class="header">
+    <div class="header-icon">💸</div>
+    <div class="header-info">
+      <h1>Novo Lançamento</h1>
+      <p id="data-header"></p>
+    </div>
+    <button class="btn-logout" onclick="logout()">Sair</button>
+  </div>
+
+  <div class="tipo-tabs">
+    <div class="tipo-tab active-despesa" data-tipo="DESPESAS" onclick="setTipo(this)">📉 Despesa</div>
+    <div class="tipo-tab" data-tipo="RECEITAS" onclick="setTipo(this)">📈 Receita</div>
+    <div class="tipo-tab" data-tipo="TRANSFERÊNCIAS" onclick="setTipo(this)">🔄 Transf.</div>
+  </div>
+
+  <div class="form-body">
+    <div class="valor-wrap">
+      <span class="valor-prefix">R$</span>
+      <input class="valor-input" type="number" id="valor"
+             placeholder="0,00" step="0.01" min="0" inputmode="decimal">
+    </div>
+    <div class="field">
+      <label>Descrição</label>
+      <input type="text" id="descricao" placeholder="Ex: Almoço, Uber, Farmácia...">
+    </div>
+    <div class="field">
+      <label>Categoria</label>
+      <select id="categoria" onchange="atualizarSubcategorias()">
+        <option value="">Selecione...</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Subcategoria</label>
+      <select id="subcategoria" disabled>
+        <option value="">Selecione a categoria primeiro</option>
+      </select>
+    </div>
+    <div class="grid-2">
+      <div class="field">
+        <label>Data</label>
+        <input type="date" id="data">
+      </div>
+      <div class="field">
+        <label>Conta</label>
+        <select id="conta">
+          <option value="Conta Corrente Itaú">Banco Itaú</option>
+          <option value="Cartão Itaú">Cartão Itaú</option>
+          <option value="Fatura Pão de Açúcar">Cartão Pão Açúcar</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-wrap">
+    <button class="btn-salvar" onclick="salvar()">
+      <span id="btn-icon">✓</span>
+      <span id="btn-texto">Salvar lançamento</span>
+    </button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─────────────────────────────────────────────
+//  CONFIGURAÇÃO
+// ─────────────────────────────────────────────
+const CLIENT_ID = "731723206668-a706ed6o0qeem8sji6ksee59rlhejahi.apps.googleusercontent.com";
+const SHEET_ID  = "12MFwEzwk64oOHXgnln55T3JEx1bSgqlMt5TXkc52c-Y";   // ← cole o ID da planilha
+const ABA_NOME  = "Lançamentos Manuais";
+const SCOPES    = "https://www.googleapis.com/auth/spreadsheets";
+
+let accessToken = null;
+let tipoAtual   = "DESPESAS";
+
+// ─────────────────────────────────────────────
+//  CATEGORIAS
+// ─────────────────────────────────────────────
+const CATEGORIAS = {
+  "RENDA FAMILIAR TOTAL": [
+    "Salário","Bônus","13o. Salário Líquido","Férias",
+    "Rendimentos de aplicações automáticas","Rendimentos de investimentos"
+  ],
+  "Habitação": [
+    "Prestação financiamento CEF","Condomínio","IPTU + Taxas Municipais",
+    "Conta de energia","Conta de água","Manutenção de casa","Telefone",
+    "Internet","Diarista","Assinaturas e Serviços","Compras para casa","Outros"
+  ],
+  "Alimentação": ["Delivery","Restaurante","Supermercado"],
+  "Saúde": ["Plano de Saúde","Médicos e terapeutas","Dentista","Medicamentos","Outros"],
+  "Transporte": [
+    "Prestação carro","IPVA + Seguro Obrigatório","Seguro","Combustível",
+    "Estacionamentos","Lavagens","Mecânico","Multas","Táxi / Uber / Metrô","Outros"
+  ],
+  "Despesas Pessoais": ["Cuidados pessoais","Vestuário","Academia / Esportes","Suplementos","Outros"],
+  "Educação": ["Educação","Outros"],
+  "Lazer": ["Filmes","Viagens","Passeios","Outros"],
+  "Outros": ["Tarifas Bancárias","Presentes","Doações"],
+  "Despesas Heitor": ["Plano de Saúde","Educação","Atividades extras","Mesada","Lazer","Cuidados pessoais"],
+  "Empresa": ["INSS"],
+  "Apartamento Marinho de Andrade": ["Despesas Marinho de Andrade","Receitas Marinho de Andrade"],
+  "Investimentos e Renda Fixa": ["Previdência Privada","CDBs"],
+  "Investimentos e Renda Variável": ["Ações e FIIs"],
+  "TRANSFERÊNCIAS": ["Pagamento de fatura de cartão","Resgate para reaplicação","Repasse a terceiros"],
+};
+
+const CATS_POR_TIPO = {
+  "DESPESAS": ["Habitação","Alimentação","Saúde","Transporte","Despesas Pessoais",
+               "Educação","Lazer","Outros","Despesas Heitor","Empresa",
+               "Apartamento Marinho de Andrade"],
+  "RECEITAS": ["RENDA FAMILIAR TOTAL","Apartamento Marinho de Andrade",
+               "Investimentos e Renda Fixa","Investimentos e Renda Variável"],
+  "TRANSFERÊNCIAS": ["TRANSFERÊNCIAS","Investimentos e Renda Fixa","Investimentos e Renda Variável"],
+};
+
+// ─────────────────────────────────────────────
+//  AUTH
+// ─────────────────────────────────────────────
+function onLogin(response) {
+  // troca o credential JWT por um access token via OAuth2
+  const tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: SCOPES,
+    callback: (tokenResponse) => {
+      if (tokenResponse.error) return;
+      accessToken = tokenResponse.access_token;
+      mostrarForm();
+    },
+  });
+  tokenClient.requestAccessToken({ prompt: "" });
+}
+
+function mostrarForm() {
+  document.getElementById("tela-login").classList.add("hidden");
+  document.getElementById("tela-form").classList.remove("hidden");
+
+  const hoje = new Date();
+  document.getElementById("data").value = hoje.toISOString().split("T")[0];
+  const opts = { weekday:"long", day:"numeric", month:"long" };
+  document.getElementById("data-header").textContent =
+    hoje.toLocaleDateString("pt-BR", opts);
+
+  popularCategorias();
+  setTimeout(() => document.getElementById("valor").focus(), 100);
+}
+
+function logout() {
+  google.accounts.oauth2.revoke(accessToken, () => {
+    accessToken = null;
+    document.getElementById("tela-form").classList.add("hidden");
+    document.getElementById("tela-login").classList.remove("hidden");
+  });
+}
+
+// ─────────────────────────────────────────────
+//  CATEGORIAS
+// ─────────────────────────────────────────────
+function popularCategorias() {
+  const sel = document.getElementById("categoria");
+  sel.innerHTML = '<option value="">Selecione...</option>';
+  (CATS_POR_TIPO[tipoAtual] || []).forEach(cat => {
+    const opt = document.createElement("option");
+    opt.value = cat; opt.textContent = cat;
+    sel.appendChild(opt);
+  });
+  const sub = document.getElementById("subcategoria");
+  sub.innerHTML = '<option value="">Selecione a categoria primeiro</option>';
+  sub.disabled = true;
+}
+
+function atualizarSubcategorias() {
+  const cat  = document.getElementById("categoria").value;
+  const sel  = document.getElementById("subcategoria");
+  const subs = CATEGORIAS[cat] || [];
+  sel.innerHTML = '<option value="">Selecione...</option>';
+  subs.forEach(sub => {
+    const opt = document.createElement("option");
+    opt.value = sub; opt.textContent = sub;
+    sel.appendChild(opt);
+  });
+  sel.disabled = subs.length === 0;
+}
+
+function setTipo(el) {
+  document.querySelectorAll(".tipo-tab").forEach(t => t.className = "tipo-tab");
+  tipoAtual = el.dataset.tipo;
+  if (tipoAtual === "DESPESAS")       el.classList.add("active-despesa");
+  if (tipoAtual === "RECEITAS")       el.classList.add("active-receita");
+  if (tipoAtual === "TRANSFERÊNCIAS") el.classList.add("active-transferencia");
+  popularCategorias();
+}
+
+// ─────────────────────────────────────────────
+//  SALVAR
+// ─────────────────────────────────────────────
+async function salvar() {
+  const valor     = parseFloat(document.getElementById("valor").value);
+  const descricao = document.getElementById("descricao").value.trim();
+  const categoria = document.getElementById("categoria").value;
+  const subcat    = document.getElementById("subcategoria").value;
+  const data      = document.getElementById("data").value;
+  const conta     = document.getElementById("conta").value;
+
+  if (!valor || valor <= 0) return toast("Informe o valor", "erro");
+  if (!descricao)           return toast("Informe a descrição", "erro");
+  if (!categoria)           return toast("Selecione a categoria", "erro");
+  if (!subcat)              return toast("Selecione a subcategoria", "erro");
+  if (!accessToken)         return toast("Sessão expirada. Faça login novamente.", "erro");
+
+  const [ano, mes, dia] = data.split("-");
+  const dataFmt = `${dia}/${mes}/${ano}`;
+  const linha   = [dataFmt, descricao, valor, tipoAtual, conta, categoria, subcat, "Lançamento Manual", "", ""];
+
+  const btn = document.querySelector(".btn-salvar");
+  btn.classList.add("loading");
+  document.getElementById("btn-texto").textContent = "Salvando...";
+
+  try {
+    const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${encodeURIComponent(ABA_NOME)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ values: [linha] }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error?.message || res.statusText);
+    }
+
+    toast(`✓ ${descricao} · R$ ${valor.toFixed(2).replace(".", ",")}`, "sucesso");
+    limparForm();
+  } catch (e) {
+    console.error(e);
+    toast("Erro ao salvar: " + e.message, "erro");
+  } finally {
+    btn.classList.remove("loading");
+    document.getElementById("btn-texto").textContent = "Salvar lançamento";
+  }
+}
+
+function limparForm() {
+  document.getElementById("valor").value     = "";
+  document.getElementById("descricao").value = "";
+  document.getElementById("categoria").value = "";
+  const sub = document.getElementById("subcategoria");
+  sub.innerHTML = '<option value="">Selecione a categoria primeiro</option>';
+  sub.disabled  = true;
+  document.getElementById("valor").focus();
+}
+
+function toast(msg, tipo = "") {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = `toast ${tipo} show`;
+  setTimeout(() => el.classList.remove("show"), 3500);
+}
+</script>
+</body>
+</html>

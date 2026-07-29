@@ -1,0 +1,5 @@
+credenciais.json
+entrada/
+processados/
+__pycache__/
+*.pyc

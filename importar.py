@@ -50,9 +50,44 @@ IGNORAR_MEMO = [
     "PAGAMENTO FAT",
 ]
 
+# Dentro das FATURAS de cartão: linhas que são o pagamento da fatura anterior
+# (crédito no cartão). Ignoradas — o pagamento já aparece no extrato da conta
+# como "FATURA PAGA ..." (Transferência). "PAGAMENTO COM SALDO" é o texto do
+# layout XLSX "fatura-paga-final ..." do Itaú (nov/2026).
+PAGAMENTOS_FATURA_CARTAO = [
+    "PAGAMENTO EFETUADO",
+    "PAGAMENTO COM SALDO",
+    "PAYMENT",
+    "PGTO FAT",
+]
+
 # Lançamentos que são automaticamente classificados como Transferência
 TRANSFERENCIAS_MEMO = [
     ("FATURA PAGA", "TRANSFERÊNCIAS", "Pagamento de fatura de cartão"),
+]
+
+# Nomes antigos de conta gravados na aba "Lançamentos Manuais" → nome usado
+# como Origem pelo importador. Necessário para o lookup (data, valor, conta)
+# casar com linhas gravadas antes da padronização do index.html.
+ALIASES_CONTA = {
+    "Cartão Itaú": "Fatura Itaú",
+}
+
+# Final do cartão (4 dígitos) → origem. Usado quando o nome do arquivo não
+# cita o banco (ex.: "fatura-paga-final 0493-outubro2026.xlsx").
+CARTOES_FINAL = {
+    "0493": "Fatura Itaú",           # Personnalite Mult The Essential Mastercard
+    "3373": "Fatura Pão de Açúcar",  # Pão De Açúcar Gold Mastercard
+}
+
+# Trecho do nome do cartão dentro da fatura → origem. Verificado em ordem
+# (Pão de Açúcar antes, pois também é Mastercard emitido pelo Itaú).
+CARTOES_TEXTO = [
+    ("PÃO DE AÇÚCAR", "Fatura Pão de Açúcar"),
+    ("PAO DE ACUCAR", "Fatura Pão de Açúcar"),
+    ("PERSONNALITE",  "Fatura Itaú"),
+    ("ITAÚ",          "Fatura Itaú"),
+    ("ITAU",          "Fatura Itaú"),
 ]
 
 # ─────────────────────────────────────────────
@@ -83,6 +118,11 @@ def origem_pelo_nome(filepath: Path) -> str:
     nome = re.sub(r"[_\-]+", " ", nome)
     nome = re.sub(r"\b\d{6,}\b", "", nome).strip()
 
+    # final do cartão no nome (ex.: "fatura paga final 0493 outubro2026")
+    m = re.search(r"final\s*(\d{4})(?!\d)", nome)
+    if m and m.group(1) in CARTOES_FINAL:
+        return CARTOES_FINAL[m.group(1)]
+
     MAPEAMENTO = [
         (["extrato", "conta corrente"],  "Conta Corrente Itaú"),
         (["extrato"],                    "Conta Corrente Itaú"),
@@ -112,7 +152,8 @@ def mes_referencia_arquivo(filepath: Path):
     nome = filepath.stem.lower()
     nome = re.sub(r"[_\-]+", " ", nome)
     nome = re.sub(r"\b\d{6,}\b", "", nome)
-    ano_match = re.search(r"\b(20\d{2})\b", nome)
+    # sem \b: o ano pode vir grudado no mês (ex.: "outubro2026")
+    ano_match = re.search(r"(?<!\d)(20\d{2})(?!\d)", nome)
     ano = int(ano_match.group(1)) if ano_match else datetime.now().year
     for nome_mes, num_mes in MESES_NOME.items():
         if nome_mes in nome:
@@ -121,6 +162,24 @@ def mes_referencia_arquivo(filepath: Path):
     if mes_match:
         return (ano, int(mes_match.group(1)))
     return None
+
+
+def origem_pelo_conteudo(linhas_texto, padrao: str) -> str:
+    """
+    Procura o nome do cartão no cabeçalho da fatura (antes da tabela de
+    lançamentos) e devolve a origem. Ex.: "Pão De Açúcar Gold Mastercard -
+    final 3373" → "Fatura Pão de Açúcar". Se não reconhecer, devolve `padrao`
+    (a origem deduzida pelo nome do arquivo).
+    """
+    for texto in linhas_texto:
+        up = texto.upper()
+        for trecho, origem in CARTOES_TEXTO:
+            if trecho in up:
+                return origem
+        m = re.search(r"FINAL\s*(\d{4})(?!\d)", up)
+        if m and m.group(1) in CARTOES_FINAL:
+            return CARTOES_FINAL[m.group(1)]
+    return padrao
 
 
 def ajustar_mes(data, mes_ref):
@@ -196,11 +255,13 @@ def parse_csv_cartao(filepath: Path, origem: str = "Cartão", mes_ref=None) -> l
             if valor <= 0:
                 continue
             desc_up = desc_val.upper()
-            if any(p in desc_up for p in ["PAGAMENTO EFETUADO", "PAYMENT", "PGTO FAT"]):
+            if any(p in desc_up for p in PAGAMENTOS_FATURA_CARTAO):
                 continue
+            data_original = data  # data real da compra (lookup em Lançamentos Manuais)
             data = ajustar_mes(data, mes_ref)
             transacoes.append({
-                "data": data, "descricao": desc_val.strip(),
+                "data": data, "data_original": data_original,
+                "descricao": desc_val.strip(),
                 "valor": -valor, "origem": origem, "fitid": None,
             })
     return transacoes
@@ -336,6 +397,8 @@ def parse_xlsx_pao_acucar(filepath: Path, origem: str, mes_ref=None) -> list[dic
     rows = list(ws.iter_rows(values_only=True))
     wb.close()
 
+    cabecalho_txt = []  # linhas antes da tabela — usadas para achar o cartão
+
     for row in rows:
         cells = [str(c).strip() if c is not None else "" for c in row]
 
@@ -343,6 +406,9 @@ def parse_xlsx_pao_acucar(filepath: Path, origem: str, mes_ref=None) -> list[dic
         if not lendo:
             if any("Data" in c or "data" in c for c in cells) and any("Valor" in c or "valor" in c for c in cells):
                 lendo = True
+                origem = origem_pelo_conteudo(cabecalho_txt, origem)
+            else:
+                cabecalho_txt.append(" ".join(cells))
             continue
 
         # para ao encontrar subtotal ou linha vazia
@@ -377,12 +443,14 @@ def parse_xlsx_pao_acucar(filepath: Path, origem: str, mes_ref=None) -> list[dic
         # ignora apenas pagamento de fatura — estornos (negativos) são importados
         if valor == 0:
             continue
-        if any(p in desc_val.upper() for p in ["PAGAMENTO EFETUADO", "PAYMENT"]):
+        if any(p in desc_val.upper() for p in PAGAMENTOS_FATURA_CARTAO):
             continue
 
+        data_original = data  # data real da compra (lookup em Lançamentos Manuais)
         data = ajustar_mes(data, mes_ref)
         transacoes.append({
             "data":      data,
+            "data_original": data_original,
             "descricao": desc_val,
             "valor":     -valor,
             "origem":    origem,
@@ -413,6 +481,8 @@ def parse_xls_itau(filepath: Path, origem: str, mes_ref=None) -> list[dict]:
 
     transacoes = []
     lendo = False
+    cabecalho_txt = []  # linhas antes da tabela — usadas para achar o cartão
+    origem_detectada = False
 
     for i in range(ws.nrows):
         row = ws.row_values(i)
@@ -422,6 +492,11 @@ def parse_xls_itau(filepath: Path, origem: str, mes_ref=None) -> list[dict]:
         if not lendo:
             if cells[0].lower() in ("data",) and any("valor" in c.lower() for c in cells):
                 lendo = True
+                if not origem_detectada:
+                    origem = origem_pelo_conteudo(cabecalho_txt, origem)
+                    origem_detectada = True
+            else:
+                cabecalho_txt.append(" ".join(cells))
             continue
 
         # para em linha totalmente vazia ou com "total"
@@ -463,12 +538,14 @@ def parse_xls_itau(filepath: Path, origem: str, mes_ref=None) -> list[dict]:
         # ignora apenas pagamento de fatura — estornos (negativos) são importados
         if valor == 0:
             continue
-        if any(p in desc_val.upper() for p in ["PAGAMENTO EFETUADO", "PAYMENT"]):
+        if any(p in desc_val.upper() for p in PAGAMENTOS_FATURA_CARTAO):
             continue
 
+        data_original = data  # data real da compra (lookup em Lançamentos Manuais)
         data = ajustar_mes(data, mes_ref)
         transacoes.append({
             "data":      data,
+            "data_original": data_original,
             "descricao": desc_val,
             "valor":     -valor,
             "origem":    origem,
@@ -633,7 +710,8 @@ def carregar_classificacoes_manuais(sh) -> dict:
             continue
 
         conta      = row[4].strip() if len(row) > 4 else ""
-        tipo       = row[3].strip() if len(row) > 3 else ""
+        conta      = ALIASES_CONTA.get(conta, conta)
+        tipo     = row[3].strip() if len(row) > 3 else ""
         categoria  = row[5].strip() if len(row) > 5 else ""
         subcateg   = row[6].strip() if len(row) > 6 else ""
 
@@ -836,10 +914,18 @@ def classificar(t: dict, regras: list[dict], estrutura: set[tuple],
             }
 
     # 1. Lançamentos Manuais — busca por Data + Valor + Conta
+    #    Tenta primeiro a data REAL da compra (data_original): faturas jogam
+    #    compras de meses anteriores para o dia 1 do mês da fatura
+    #    (ajustar_mes), mas o lançamento manual foi gravado com a data real.
     if classificacoes_manuais:
-        chave_manual = (t["data"], round(abs(t["valor"]), 2), t["origem"])
-        if chave_manual in classificacoes_manuais:
-            cls = classificacoes_manuais[chave_manual]
+        valor_abs = round(abs(t["valor"]), 2)
+        cls = None
+        for d in (t.get("data_original"), t["data"]):
+            if d is not None:
+                cls = classificacoes_manuais.get((d, valor_abs, t["origem"]))
+                if cls:
+                    break
+        if cls:
             return {
                 "grupo":            cls.get("grupo", ""),
                 "categoria":        cls.get("categoria", "A classificar"),
